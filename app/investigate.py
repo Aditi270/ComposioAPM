@@ -334,7 +334,11 @@ class Research:
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
         except httpx.HTTPStatusError as exc:
-            raise ModelError(f"HTTP {exc.response.status_code} from the model endpoint") from exc
+            try:  # surface the provider's reason, e.g. "You have no credits remaining"
+                detail = ": " + str(exc.response.json()["error"]["message"])[:120]
+            except (ValueError, KeyError, TypeError):
+                detail = ""
+            raise ModelError(f"HTTP {exc.response.status_code} from the model endpoint{detail}") from exc
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
             raise ModelError(f"{type(exc).__name__} calling the model endpoint") from exc
         match = re.search(r"\{.*\}", content or "", re.S)
