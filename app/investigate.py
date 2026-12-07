@@ -47,6 +47,13 @@ REGISTRATION_TERMS = ("oauth", "authoriz", "authentication", "auth", "register",
                       "getting-started", "credentials", "client-id", "app-setup")
 PRODUCTION_TERMS = ("review", "verification", "verify", "approval", "publish", "production", "marketplace",
                     "app-store", "listing", "distribut", "partner", "quota", "certif", "go-live", "launch", "scope")
+# Guide questions for the no-model digest, each with a pattern for sentences that answer it.
+DIGEST_QUESTIONS = (
+    ("Registration", r"\b(create|register|set ?up)\b.{0,40}\b(app|application|client|integration)\b|client[ _]id|redirect (uri|url)"),
+    ("Testing before approval", r"test users?|sandbox|development mode|developer (account|portal|edition)|unverified|allowlist|demo company"),
+    ("Production approval", r"\b(app review|review process|reviewed|approval|verification|verified app|certif\w*|partner program|publish\w*|marketplace|app store|listing|go live|production)\b"),
+    ("Limits and timelines", r"\b\d[\d,]*\s*(business |calendar )?(days?|weeks?|months?|hours?|users?|connections?|tenants?|organi[sz]ations?|requests?)\b"),
+)
 # A docs root is a host label or a whole path segment, not any URL containing "docs" (e.g. /docsend).
 DOCS_URL = re.compile(r"//(developers?|docs|api|dev)\.|/(developers?|docs|documentation|api|reference)(/|$)", re.I)
 NOISE = ("blog", "changelog", "community", "forum", "status.", "careers", "jobs", "press", "/news",
@@ -584,21 +591,50 @@ class Research:
             "uncertain": uncertain,
         }
 
+    def digest(self) -> list[dict]:
+        """Verbatim passages from official pages that answer each guide question. No interpretation."""
+        evidence, seen = [], set()
+        for topic, pattern in DIGEST_QUESTIONS:
+            hits = []
+            for page in self.sources():
+                if page["kind"] != "official":
+                    continue
+                for sentence in re.split(r"(?<=[.!?])\s+|\n", page["text"]):
+                    sentence = sentence.strip()
+                    key = normalize_text(sentence)
+                    if (not 40 <= len(sentence) <= 320 or len(sentence.split()) < 7 or key in seen
+                            or sentence.endswith("?") or re.search(r"https?://|\bGET |[{}<>]|=", sentence)
+                            or not re.search(pattern, sentence, re.I)):
+                        continue  # skip FAQ questions, code, headings and fragments
+                    seen.add(key)
+                    weight = bool(re.search(r"\d", sentence)) + bool(re.search(r"\b(must|required?|need|only|cannot|until)\b", sentence, re.I))
+                    hits.append((weight, {"claim": f"{topic}: “{sentence}”", "url": page["url"], "topic": topic,
+                                          "status": "quoted", "source": "official",
+                                          "note": "Copied word for word from the fetched page. Not interpreted."}))
+            evidence += [hit for _, hit in sorted(hits, key=lambda h: -h[0])[:3]]
+        return evidence
+
     def source_only(self, name: str, website: str, managed: dict, reason: str) -> dict:
-        evidence = [{"claim": f"Read: {p['title'] or p['url']}", "url": p["url"], "topic": "other", "status": "unreviewed",
-                     "source": p["kind"], "note": "Fetched by the agent but not analysed."} for p in self.sources()]
+        evidence = self.digest()
+        quoted = {e["url"] for e in evidence}
+        evidence += [{"claim": f"Also read: {p['title'] or p['url']}", "url": p["url"], "topic": "other", "status": "unreviewed",
+                      "source": p["kind"], "note": "Fetched, but no passage matched the guide questions."}
+                     for p in self.sources() if p["url"] not in quoted]
         evidence += managed_evidence(managed)
-        unknown = "Not determined. The investigation did not finish."
+        unknown = "Not assessed. Read the quoted passages below."
         return {
             "name": name, "website": website,
             "portal_url": self.docs_roots[0] if self.docs_roots else website,
             "status": "incomplete", "status_reason": reason,
             "difficulty": "unknown", "difficulty_reason": "Not assessed.",
-            "one_line": f"Incomplete investigation: the agent collected {len(self.sources())} page(s) but did not write a guide.",
+            "one_line": (f"Source digest: the agent read {len(self.sources())} page(s) and quotes the passages that answer "
+                         "each setup question. Difficulty and timelines were not assessed." if evidence else
+                         "Incomplete investigation: no documentation passage could be collected."),
             "hands_on": unknown, "wait": unknown, "wait_basis": "unknown", "test_now": unknown, "production": unknown,
             "depends_on": "", "managed": managed, "prerequisites": [], "steps": [], "requirements": [],
             "agent_can": [], "you_must": [], "evidence": evidence,
-            "uncertain": ["Difficulty, approval requirements, test-user limits and waiting time were not assessed."],
+            "uncertain": ["Difficulty, approval requirements, test-user limits and waiting time were not assessed. "
+                          "The quotes are evidence to read, not conclusions."],
         }
 
     # ---- the loop
@@ -616,8 +652,9 @@ class Research:
         if not official:
             await self.progress("No official documentation page could be read.")
         if not self.api_key:
-            await self.progress("LLM_API_KEY is not set. Saving the sources without a guide.")
-            return self.source_only(name, website, managed, "No model is configured (LLM_API_KEY is not set), so no guide was written.")
+            await self.progress("No model configured. Extracting the passages that answer each setup question.")
+            return self.source_only(name, website, managed, "No model is configured (LLM_API_KEY is not set), so this is a "
+                                    "digest of quoted passages instead of a written guide.")
         if not official:
             return self.source_only(name, website, managed, "No official developer documentation could be fetched.")
 

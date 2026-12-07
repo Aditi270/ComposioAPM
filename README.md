@@ -19,7 +19,8 @@ Creating an OAuth client usually takes an afternoon. The hard part is knowing wh
 - **A small, verified library plus a live research agent**, instead of 100 thin guides.
 - **Optional is not the same as mandatory.** Slack's Marketplace review is optional; Gmail's restricted-scope verification is not. The guide marks each requirement.
 - **No claim without a source.** Evidence shows whether a claim comes from official docs, a connector directory or a secondary page. Anything unsupported is listed as unverified.
-- **An honest result beats a confident one.** With no model or no official docs, the app saves an *incomplete investigation* (the pages read plus the Composio check), not a generic template.
+- **An honest result beats a confident one.** With no model, the agent still researches live and saves a *source digest*: for each setup question, verbatim passages from the official pages it read, plus the Composio check. It is labelled incomplete and never presented as a written guide.
+- **No paid accounts needed.** The library, live research and digest need no key. Any OpenAI-compatible endpoint can write full guides, including free tiers such as Groq or Google Gemini.
 - **An agent prepares; a human submits.** Review forms, legal attestations, secrets and payments stay on the human side.
 
 ### Why these four apps
@@ -40,7 +41,7 @@ cd oauth-brief
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-export LLM_API_KEY=your-key          # optional; without it live runs save sources only
+export LLM_API_KEY=your-key          # optional; without it live runs save a source digest
 uvicorn app.main:app --reload
 ```
 
@@ -55,13 +56,20 @@ $env:LLM_API_KEY = "your-key"        # optional
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000. No key is committed. To see full live guides, supply your own `LLM_API_KEY`. Without it, the library works fully and live runs save an incomplete investigation (sources plus the Composio check). `LLM_BASE_URL` (default `https://api.openai.com/v1`) and `LLM_MODEL` (default `gpt-4o-mini`) accept any OpenAI-compatible chat endpoint. Generated guides are stored in `data/guides.db`.
+Open http://127.0.0.1:8000. No key is committed. Without one, the library works fully and live runs save a source digest. For full written guides, set `LLM_API_KEY`, plus `LLM_BASE_URL` and `LLM_MODEL` for any OpenAI-compatible endpoint (default: OpenAI `gpt-4o-mini`). Free options with no card:
+
+| Provider | `LLM_BASE_URL` | `LLM_MODEL` |
+| --- | --- | --- |
+| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+
+Model names change; check the provider's current list. These endpoints were not tested in this project. Generated guides are stored in `data/guides.db`.
 
 ### Deploy
 
 `render.yaml` deploys the app on Render's free tier: New → Blueprint → select this repo, then set `LLM_API_KEY` in the service's environment. On the free tier the SQLite file resets when the service restarts, so generated guides are temporary there.
 
-Live demo: https://oauth-brief.onrender.com. It runs without a model key, so live investigations there save the sources and the Composio check but not a written guide. The free tier sleeps when idle, so the first request can take up to a minute.
+Live demo: https://oauth-brief.onrender.com. It runs without a model key, so live investigations there produce a source digest rather than a written guide. The free tier sleeps when idle, so the first request can take up to a minute.
 
 ## How the research agent works
 
@@ -89,7 +97,7 @@ The progress page shows each step as it completes. Limits per run: 30 HTTP reque
   - A fabricated citation was marked unverified and an invented quote uncertain.
   - The follow-up round triggered.
   - Malformed JSON, HTTP 500 and an unreachable endpoint each produced an incomplete result.
-- No real model key was available, so no live guide has been generated with a real model yet.
+- No real model was run end to end. The one key tried had no credits, and the app reported the provider's reason. Without a key, live runs for Xero, Linear, Asana and Zoom produced digests with relevant official passages, for example Zoom's statement that public apps must go through Marketplace review while internal apps do not.
 - No logged-in setup, OAuth client or approval submission was performed for any provider.
 
 ## Known limitations

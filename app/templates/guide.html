@@ -22,7 +22,7 @@
   {% if guide.status == "incomplete" %}
   <div class="banner">
     <strong>Incomplete investigation.</strong> {{ guide.status_reason }}
-    Treat the sources below as a starting point, not a researched guide.
+    Read the quoted passages below; difficulty and timelines were not assessed.
     {% if guide.source == "generated" %}
     <form action="/investigate" method="post" class="inline">
       <input type="hidden" name="query" value="{{ guide.query }}">
@@ -112,7 +112,7 @@
 
   <section class="block">
     <h2>Sources and verification</h2>
-    <p class="hint">Supported: an official page states it. Inferred: a secondary page, or a reading of the source. Uncertain or unverified: do not plan a date on it. Unreviewed: fetched but not analysed.</p>
+    <p class="hint">Supported: an official page states it. Inferred: a secondary page, or a reading of the source. Quoted: a passage copied word for word from an official page, not interpreted. Uncertain or unverified: do not plan a date on it. Unreviewed: fetched but not analysed.</p>
     {% for item in guide.evidence %}
     <div class="evidence-item">
       <div class="status {{ item.status }}">{{ item.status }} · {{ item.source }}</div>

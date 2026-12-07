@@ -18,7 +18,7 @@
   <ul>
     <li>DuckDuckGo's HTML endpoint now answers automated requests with a CAPTCHA, so live search silently returned nothing. The agent now finds docs without a search engine: developer subdomains, docs links on the provider's own homepage, <code>llms.txt</code> and sitemaps.</li>
     <li>Difficulty used to come from keywords, so “a security assessment is not required” counted as hard. Difficulty is now the model's reading of the sources, forced to “needs verification” unless an official page it fetched confirms what gates production users.</li>
-    <li>Without a model, the tool used to publish a generic OAuth checklist as a guide. It now saves an explicitly incomplete result: the pages read and the Composio check, nothing more.</li>
+    <li>Without a model, the tool used to publish a generic OAuth checklist as a guide. It now saves a labelled source digest: verbatim passages from official pages for each setup question, plus the Composio check, with no conclusions drawn.</li>
     <li>A page was considered official if its hostname contained “docs” or “developer”. Now only the provider's own domain, its redirects, and docs links on its homepage count.</li>
   </ul>
 

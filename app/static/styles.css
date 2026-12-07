@@ -99,6 +99,7 @@ button.secondary { background: transparent; color: var(--accent); border: 1px so
 .status.inferred { color: var(--moderate); }
 .status.uncertain, .status.unverified { color: var(--hard); }
 .status.unreviewed { color: var(--muted); }
+.status.quoted { color: var(--accent); }
 
 .log { background: #231f1b; color: #f3eadf; border-radius: 12px; padding: 14px; min-height: 120px; font-family: ui-monospace, Consolas, monospace; font-size: 0.92rem; }
 .log div { margin: 4px 0; }
