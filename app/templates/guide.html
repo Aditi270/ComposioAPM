@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ guide.name }} OAuth setup{% endblock %}
+{% block body %}
+{% set basis_label = {"provider-published": "Published by the provider", "not published": "No provider timeline published", "unknown": "Not verified"} %}
+<article class="wrap">
+  <header class="guide-top">
+    <div>
+      <span class="pill {{ guide.difficulty }}">{{ "needs verification" if guide.difficulty == "unknown" else guide.difficulty }}</span>
+      {% if guide.source == "generated" %}<span class="pill generated">Generated</span>{% endif %}
+      {% if guide.status == "incomplete" %}<span class="pill incomplete">Incomplete</span>{% endif %}
+      <h1>{{ guide.name }}</h1>
+      <p class="lede">{{ guide.one_line }}</p>
+      <p class="meta">
+        {% if guide.website %}<a href="{{ guide.website }}" rel="nofollow noopener">{{ guide.website }}</a> · {% endif %}
+        Checked {{ guide.researched }} · Docs only, no logged-in setup attempted
+        {% if guide.portal_url %} · <a href="{{ guide.portal_url }}" rel="nofollow noopener">Developer portal / docs</a>{% endif %}
+      </p>
+    </div>
+    <button type="button" class="secondary" id="share">Copy link</button>
+  </header>
+
+  {% if guide.status == "incomplete" %}
+  <div class="banner">
+    <strong>Incomplete investigation.</strong> {{ guide.status_reason }}
+    Treat the sources below as a starting point, not a researched guide.
+    {% if guide.source == "generated" %}
+    <form action="/investigate" method="post" class="inline">
+      <input type="hidden" name="query" value="{{ guide.query }}">
+      <input type="hidden" name="force" value="1">
+      <button type="submit" class="secondary">Run the investigation again</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <section class="facts">
+    <div class="fact"><span>Difficulty</span>{{ guide.difficulty_reason }}</div>
+    <div class="fact"><span>Hands-on time (estimate)</span>{{ guide.hands_on }}</div>
+    <div class="fact"><span>Provider approval wait · {{ basis_label.get(guide.wait_basis, "Not verified") }}</span>{{ guide.wait }}</div>
+    <div class="fact"><span>Test users before approval</span>{{ guide.test_now }}</div>
+    <div class="fact"><span>External production users</span>{{ guide.production }}</div>
+    <div class="fact"><span>Managed OAuth (Composio)</span>
+      {% if guide.managed.available is true %}Available, no app of your own needed to start.
+      {% elif guide.managed.available is false %}Not available. Register your own app.
+      {% else %}Not verified.{% endif %}
+    </div>
+  </section>
+  {% if guide.depends_on %}<p class="depends"><strong>Depends on:</strong> {{ guide.depends_on }}</p>{% endif %}
+
+  <div class="layout">
+    <div>
+      {% if guide.prerequisites %}
+      <section class="block">
+        <h2>Before you open the portal</h2>
+        <ul>{% for item in guide.prerequisites %}<li>{{ item }}</li>{% endfor %}</ul>
+      </section>
+      {% endif %}
+
+      {% if guide.steps %}
+      <section class="block">
+        <h2>Setup steps</h2>
+        {% for step in guide.steps %}
+        <div class="step">
+          <div class="num">{{ loop.index }}</div>
+          <div>
+            <div class="owner">{{ {"you": "You, logged in", "agent": "Agent can prepare", "provider": "Waiting on provider"}.get(step.owner, step.owner) }}</div>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.body }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      {% if guide.requirements %}
+      <section class="block">
+        <h2>Approval requirements and blockers</h2>
+        {% for item in guide.requirements %}
+        <div class="nuance">
+          <span class="tag {{ 'required' if item.mandatory else 'optional' }}">{{ "Required" if item.mandatory else "Optional / situational" }}</span>
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.body }}</p>
+        </div>
+        {% endfor %}
+      </section>
+      {% endif %}
+    </div>
+
+    <aside class="side">
+      {% if guide.agent_can %}
+      <div class="panel">
+        <h2>An agent can</h2>
+        <ul>{% for item in guide.agent_can %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if guide.you_must %}
+      <div class="panel">
+        <h2>You have to</h2>
+        <ul>{% for item in guide.you_must %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      <div class="panel">
+        <h2>Managed OAuth</h2>
+        <p>{{ guide.managed.note }}</p>
+      </div>
+      <div class="panel">
+        <h2>Redirect URI</h2>
+        <p>Copy it from the system that receives the callback. For a Composio custom auth config, the dashboard value wins: older toolkit pages show the v1 callback, newer docs the v3.1 one.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="block">
+    <h2>Sources and verification</h2>
+    <p class="hint">Supported: an official page states it. Inferred: a secondary page, or a reading of the source. Uncertain or unverified: do not plan a date on it. Unreviewed: fetched but not analysed.</p>
+    {% for item in guide.evidence %}
+    <div class="evidence-item">
+      <div class="status {{ item.status }}">{{ item.status }} · {{ item.source }}</div>
+      <p>{{ item.claim }}</p>
+      <p><a href="{{ item.url }}" rel="nofollow noopener">{{ item.url }}</a></p>
+      {% if item.note %}<p class="hint">{{ item.note }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    {% if guide.uncertain %}
+    <h3>Not verified</h3>
+    <ul>{% for item in guide.uncertain %}<li>{{ item }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</article>
+<script>
+  document.getElementById("share").addEventListener("click", async () => {
+    const button = document.getElementById("share");
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      button.textContent = "Link copied";
+    } catch (err) {
+      button.textContent = "Copy the address bar";
+    }
+  });
+</script>
+{% endblock %}

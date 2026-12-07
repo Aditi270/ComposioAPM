@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Investigating {{ query }}{% endblock %}
+{% block body %}
+<section class="wrap hero">
+  <h1>Looking up {{ query }}</h1>
+  <p class="lede">The agent reads public developer docs and drafts a guide. Each line below is a step it actually completed. It does not log into the provider or create an OAuth app.</p>
+  <div class="log" id="log" aria-live="polite"></div>
+  <p class="hint" id="status">Working.</p>
+</section>
+<script>
+  const jobId = {{ job_id | tojson }};
+  const logEl = document.getElementById("log");
+  const statusEl = document.getElementById("status");
+
+  function render(log) {
+    logEl.innerHTML = "";
+    log.forEach((line) => {
+      const row = document.createElement("div");
+      row.textContent = line;
+      logEl.appendChild(row);
+    });
+  }
+
+  async function poll() {
+    const response = await fetch("/api/jobs/" + jobId);
+    if (!response.ok) {
+      statusEl.textContent = "The job status could not be read.";
+      return;
+    }
+    const job = await response.json();
+    render(job.log || []);
+    if (job.status === "done" && job.slug) {
+      window.location.href = "/guide/" + job.slug;
+      return;
+    }
+    if (job.status === "error") {
+      statusEl.innerHTML = "";
+      statusEl.append(job.error || "The investigation failed.", " ");
+      const back = document.createElement("a");
+      back.href = "/";
+      back.textContent = "Back to lookup";
+      statusEl.append(back);
+      return;
+    }
+    setTimeout(poll, 1200);
+  }
+  poll();
+</script>
+{% endblock %}

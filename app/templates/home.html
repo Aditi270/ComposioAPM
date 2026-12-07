@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}OAuth Brief{% endblock %}
+{% block body %}
+<section class="wrap hero">
+  <h1>How long until users can connect?</h1>
+  <p class="lede">
+    Creating an OAuth client is often an afternoon. Getting a provider to let real customers authorize it
+    can be the same afternoon, or a review measured in weeks. These briefs tell you which one you are in,
+    what to do next, and which steps only you can click.
+  </p>
+  <form class="search-row" action="/investigate" method="post">
+    <input name="query" required maxlength="120" placeholder="App name or website, for example linear.app or Xero" aria-label="App name or website">
+    <button type="submit">Look up</button>
+  </form>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <p class="hint">Known apps open their guide directly. Anything else is investigated live by a research agent and gets its own shareable page.</p>
+</section>
+
+<section class="wrap" id="library">
+  <div class="filters" role="tablist">
+    <button type="button" class="active" data-filter="all">All</button>
+    <button type="button" data-filter="easy">Easy</button>
+    <button type="button" data-filter="moderate">Moderate</button>
+    <button type="button" data-filter="hard">Hard</button>
+  </div>
+  <div class="grid" id="library-grid">
+    {% for guide in guides %}
+    <a class="card" href="/guide/{{ guide.slug }}" data-difficulty="{{ guide.difficulty }}">
+      <span class="pill {{ guide.difficulty }}">{{ guide.difficulty }}</span>
+      <h3>{{ guide.name }}</h3>
+      <p>{{ guide.one_line }}</p>
+    </a>
+    {% endfor %}
+  </div>
+  {% if generated %}
+  <p class="section-label">Generated in this copy of the app</p>
+  <div class="grid">
+    {% for guide in generated %}
+    <a class="card" href="/guide/{{ guide.slug }}">
+      <span class="pill {{ guide.difficulty }}">{{ "needs verification" if guide.difficulty == "unknown" else guide.difficulty }}</span>
+      <span class="pill generated">Generated</span>
+      {% if guide.status == "incomplete" %}<span class="pill incomplete">Incomplete</span>{% endif %}
+      <h3>{{ guide.name }}</h3>
+      <p>{{ guide.one_line }}</p>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+<script>
+  const buttons = document.querySelectorAll(".filters button");
+  const cards = document.querySelectorAll("#library-grid .card");
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => {
+      buttons.forEach((item) => item.classList.remove("active"));
+      button.classList.add("active");
+      const filter = button.dataset.filter;
+      cards.forEach((card) => {
+        card.hidden = filter !== "all" && card.dataset.difficulty !== filter;
+      });
+    });
+  });
+</script>
+{% endblock %}

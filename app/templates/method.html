@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}How this was checked{% endblock %}
+{% block body %}
+<section class="wrap hero prose">
+  <h1>How this was checked</h1>
+  <p class="lede">Library guides were researched from public provider docs on 2026-12-06, and every cited page was re-fetched on {{ researched }} to confirm the quoted facts. No portal was used while logged in, no OAuth client was created, and no review was filed: those steps need the developer's own accounts and produce secrets.</p>
+
+  <h2>Findings that changed the guides</h2>
+  <ul>
+    <li><strong>Slack.</strong> Marketplace review is optional. Slack's FAQ says an unlisted app is installable by any workspace you give the authorization URL to. The 10-week review only matters for listing, or for customers whose admins allow only listed apps.</li>
+    <li><strong>Gmail.</strong> Publishing the app does not lift the 100-user cap for unverified sensitive or restricted scopes, and Google says the cap cannot be reset. Testing-mode tokens expire after 7 days. Server-side access to restricted scopes needs an annual CASA assessment.</li>
+    <li><strong>Spotify.</strong> Development mode is 5 users. Since May 15th 2025 only organizations can apply for extended quota, and the bar includes 250k MAUs. Composio lists Spotify as bring-your-own, so there is no managed fallback.</li>
+    <li><strong>GitHub.</strong> No provider review, but new OAuth apps registered from 5 January 2027 only get expiring user tokens.</li>
+    <li><strong>Composio.</strong> Its catalog is readable as markdown, split into “Composio-managed OAuth available (139)” and “Bring your own OAuth app (548)”. The live agent checks it by code instead of trusting the model.</li>
+  </ul>
+
+  <h2>Corrections to the first version of this tool</h2>
+  <ul>
+    <li>DuckDuckGo's HTML endpoint now answers automated requests with a CAPTCHA, so live search silently returned nothing. The agent now finds docs without a search engine: developer subdomains, docs links on the provider's own homepage, <code>llms.txt</code> and sitemaps.</li>
+    <li>Difficulty used to come from keywords, so “a security assessment is not required” counted as hard. Difficulty is now the model's reading of the sources, forced to “needs verification” unless an official page it fetched confirms what gates production users.</li>
+    <li>Without a model, the tool used to publish a generic OAuth checklist as a guide. It now saves an explicitly incomplete result: the pages read and the Composio check, nothing more.</li>
+    <li>A page was considered official if its hostname contained “docs” or “developer”. Now only the provider's own domain, its redirects, and docs links on its homepage count.</li>
+  </ul>
+
+  <h2>How a live guide is checked</h2>
+  <p>Each model citation must point to a page the agent actually fetched, and its quote must appear on that page. Otherwise the claim is shown as unverified or uncertain. A provider-published waiting time without a matching citation is relabelled as not verified. Fetched pages are passed to the model as quoted data, and the model is told to ignore instructions inside them.</p>
+
+  <h2>Still uncertain</h2>
+  <ul>
+    <li>Button labels and unpublished review queues cannot be seen in public docs.</li>
+    <li>Docs sites rendered entirely in JavaScript (Dropbox's, for example) expose few links. The agent reads less there and the guide says so.</li>
+    <li>The live agent was exercised against real docs with a simulated model during development. Output quality with a real model depends on the model configured.</li>
+  </ul>
+</section>
+{% endblock %}
