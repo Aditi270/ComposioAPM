@@ -2,6 +2,10 @@
 
 OAuth setup and approval guides for developers building AI agents.
 
+**Live demo:** https://oauth-brief.onrender.com (the first load can take up to a minute while the free server wakes up).
+
+> **To see full written guides for new apps, add an LLM API key.** The demo and a fresh local run have no key. The four library guides work fully, and looking up a new app runs the live research agent, but the result is a *source digest*: quoted passages from the provider's official docs rather than a written guide. To get the full guide (difficulty, time, steps, requirements, validated citations), run locally with `LLM_API_KEY` set. Any OpenAI-compatible endpoint works, including free tiers; see [Run it](#run-it).
+
 ## The problem
 
 Creating an OAuth client usually takes an afternoon. The hard part is knowing what comes after: whether real users can connect the same day or only after weeks of provider review, which steps are mandatory and which are optional, and whether a managed OAuth app (Composio) lets you skip registering your own. Each guide answers these questions on one page:
