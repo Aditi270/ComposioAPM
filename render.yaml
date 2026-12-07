@@ -10,3 +10,9 @@ services:
         value: 3.12.4
       - key: LLM_API_KEY
         sync: false
+      - key: LLM_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_SOURCE_CHARS
+        value: "14000"

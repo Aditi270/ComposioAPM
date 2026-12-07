@@ -31,6 +31,7 @@ MAX_PAGES = 10             # documentation pages kept as sources
 MAX_BYTES = 1_500_000      # per response
 PAGE_CHARS = 6000          # per source sent to the model
 MAX_LLM_CALLS = 4          # identify + initial draft + two follow-up rounds
+SOURCE_CHARS = int(os.environ.get("LLM_SOURCE_CHARS", "60000"))  # source text per model call
 FOLLOW_UP_ROUNDS = 2
 COMPOSIO_CATALOG = "https://docs.composio.dev/toolkits/managed-auth.md"
 COMPOSIO_PAGE = "https://docs.composio.dev/toolkits/managed-auth"
@@ -199,7 +200,7 @@ Return one JSON object:
   "difficulty": "easy" | "moderate" | "hard" | "unknown",
   "difficulty_reason": string,                // one sentence
   "one_line": string,                         // the single most important fact
-  "hands_on": string,
+  "hands_on": string,                         // a time estimate only, e.g. "1–2 hours"
   "wait": string,
   "wait_basis": "provider-published" | "not published" | "unknown",
   "test_now": string,                         // can the developer and test users connect before any approval?
@@ -331,13 +332,20 @@ class Research:
             raise ModelError("model call budget used up")
         self.llm_calls += 1
         try:
-            response = await self.client.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json={"model": self.model, "temperature": 0.1, "response_format": {"type": "json_object"},
-                      "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
-                timeout=75,
-            )
+            for attempt in range(2):
+                response = await self.client.post(
+                    f"{self.base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json={"model": self.model, "temperature": 0.1, "response_format": {"type": "json_object"},
+                          "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+                    timeout=75,
+                )
+                wait = float(response.headers.get("retry-after") or 99)
+                if response.status_code == 429 and attempt == 0 and wait <= 25:
+                    await self.progress(f"Model rate limit reached; waiting {wait:.0f}s and retrying once.")
+                    await asyncio.sleep(wait)
+                    continue
+                break
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
         except httpx.HTTPStatusError as exc:
@@ -494,13 +502,12 @@ class Research:
         return result
 
     def guide_input(self, name: str, website: str, managed: dict) -> str:
-        blocks, budget = [], 60000
-        for i, page in enumerate(self.sources(), 1):
-            block = f"<<<SOURCE {i}\nURL: {page['url']}\nTYPE: {page['kind']}\nTITLE: {page['title']}\n{page['text']}\nEND SOURCE {i}>>>"
-            if len(block) > budget:
-                break
-            budget -= len(block)
-            blocks.append(block)
+        # Share the source budget across pages so every page is represented; small free-tier
+        # context limits (e.g. Groq's 8k tokens/minute) need LLM_SOURCE_CHARS around 14000.
+        pages = self.sources()
+        per_page = max(1200, SOURCE_CHARS // max(1, len(pages)))
+        blocks = [f"<<<SOURCE {i}\nURL: {p['url']}\nTYPE: {p['kind']}\nTITLE: {p['title']}\n{p['text'][:per_page]}\nEND SOURCE {i}>>>"
+                  for i, p in enumerate(pages, 1)]
         return (f"App: {name}\nOfficial website: {website}\n"
                 f"Managed OAuth (checked by code, do not contradict): {managed['note']}\n\n" + "\n\n".join(blocks))
 
@@ -536,10 +543,10 @@ class Research:
                 rejected += 1
                 entry.update(status="unverified", source="not fetched",
                              note="The model cited a page the agent never fetched. Treat this claim as unsupported.")
-            elif len(quote) < 10 or normalize_text(quote) not in normalize_text(page["text"]):
+            elif not quote_on_page(quote, page["text"]):
                 rejected += 1
                 entry.update(status="uncertain", source=page["kind"],
-                             note="The quoted text was not found on the fetched page, so this claim is not confirmed.")
+                             note=f"The quoted text was not found on the fetched page, so this claim is not confirmed: “{quote[:160]}”")
             else:
                 status = "supported" if page["kind"] == "official" and item.get("status") != "inferred" else "inferred"
                 entry.update(status=status, source=page["kind"], note=f"“{quote}”")
@@ -558,6 +565,8 @@ class Research:
             wait += " (Not confirmed: no cited official page states this timeline.)"
         if basis not in {"provider-published", "not published"}:
             basis = "unknown"
+        if basis != "provider-published" and re.match(r"(none|n/a|no\b|0\b|not (applicable|specified|stated))", wait.strip().lower()):
+            wait = "No waiting time is published in the sources read."  # "None" would read as "no wait"
 
         steps = [s for s in items("steps", 6) if isinstance(s, dict) and s.get("title")]
         for step in steps:
@@ -670,10 +679,15 @@ class Research:
                     break
                 return self.source_only(name, website, managed, f"The model request failed ({exc}).")
             missing = [str(m) for m in (draft.get("missing") or [])]
+            plan = draft.get("follow_up") or {}
+            if not missing and draft.get("difficulty") not in {"easy", "moderate", "hard"}:
+                # Models sometimes park the key question in "uncertain"; an unrated difficulty is itself a gap.
+                missing = ["What gates external production users (review, certification, user or connection limits)?"]
+                plan = {"queries": ["production review approval certification", "user connection limits partner"]}
             if not missing or round_no == FOLLOW_UP_ROUNDS:
                 break
             await self.progress(f"Gaps: {'; '.join(missing[:3])}. Follow-up round {round_no + 1} of {FOLLOW_UP_ROUNDS}.")
-            if not await self.follow_up(draft.get("follow_up") or {}):
+            if not await self.follow_up(plan):
                 await self.progress("No new official pages found for those gaps.")
                 break
 
@@ -682,6 +696,14 @@ class Research:
         ok = sum(1 for e in guide["evidence"] if e["status"] == "supported")
         await self.progress(f"{ok} of {len(guide['evidence'])} evidence items confirmed on a fetched page.")
         return guide
+
+
+def quote_on_page(quote: str, text: str) -> bool:
+    """True if the quote, or every part of it around an ellipsis, appears verbatim on the page."""
+    page = normalize_text(text)
+    parts = [normalize_text(p).strip(" .") for p in re.split(r"\.\.\.|…", quote)]
+    parts = [p for p in parts if p]
+    return sum(len(p) for p in parts) >= 10 and all(p in page for p in parts)
 
 
 def managed_evidence(managed: dict) -> list[dict]:

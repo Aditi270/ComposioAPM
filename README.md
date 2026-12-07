@@ -62,12 +62,12 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000. No key is committed. Without one, the library works fully and live runs save a source digest. For full written guides, set `LLM_API_KEY`, plus `LLM_BASE_URL` and `LLM_MODEL` for any OpenAI-compatible endpoint (default: OpenAI `gpt-4o-mini`). Free options with no card:
 
-| Provider | `LLM_BASE_URL` | `LLM_MODEL` |
-| --- | --- | --- |
-| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` |
-| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` |
+| Provider | `LLM_BASE_URL` | `LLM_MODEL` | Also set |
+| --- | --- | --- | --- |
+| Groq (tested) | `https://api.groq.com/openai/v1` | `openai/gpt-oss-120b` | `LLM_SOURCE_CHARS=14000` (free tier allows 8k tokens/minute) |
+| Google Gemini (untested) | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.5-flash` | |
 
-Model names change; check the provider's current list. These endpoints were not tested in this project. Generated guides are stored in `data/guides.db`.
+Model names change; check the provider's current list. Generated guides are stored in `data/guides.db`.
 
 ### Deploy
 
@@ -97,11 +97,16 @@ The progress page shows each step as it completes. Limits per run: 30 HTTP reque
   - A live run for Xero discovered developer.xero.com and read five official pages; Composio showed Xero as bring-your-own.
   - The result persisted across a server restart and reopened by name and by domain.
   - A nonsense name gave a clear error and saved nothing.
-- The model path was tested with a **simulated** OpenAI-compatible endpoint, not a real model:
+- Real model runs on Groq's free tier (`openai/gpt-oss-120b`) on 2026-12-07:
+  - **Zoom → hard:** external users need Marketplace review, internal-only apps do not.
+  - **Asana → easy:** backed by Asana's sentence "Submitting your app for review is not required to obtain a token"; directory listing marked optional.
+  - **Xero → needs verification:** a follow-up round read an extra limits page, and all 10 citations matched fetched pages, but no page read states what gates production users, so the agent did not guess.
+  - Citations that did not match were downgraded (for example 4 of 8 on Zoom).
+- Validator edge cases were also tested with a **simulated** OpenAI-compatible endpoint:
   - A fabricated citation was marked unverified and an invented quote uncertain.
   - The follow-up round triggered.
   - Malformed JSON, HTTP 500 and an unreachable endpoint each produced an incomplete result.
-- No real model was run end to end. The one key tried had no credits, and the app reported the provider's reason. Without a key, live runs for Xero, Linear, Asana and Zoom produced digests with relevant official passages, for example Zoom's statement that public apps must go through Marketplace review while internal apps do not.
+- Without a key, live runs for Xero, Linear, Asana and Zoom produced source digests with the relevant official passages.
 - No logged-in setup, OAuth client or approval submission was performed for any provider.
 
 ## Known limitations
