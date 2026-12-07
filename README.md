@@ -61,7 +61,7 @@ Open http://127.0.0.1:8000. No key is committed. To see full live guides, supply
 
 `render.yaml` deploys the app on Render's free tier: New → Blueprint → select this repo, then set `LLM_API_KEY` in the service's environment. On the free tier the SQLite file resets when the service restarts, so generated guides are temporary there.
 
-Live demo: _add the Render URL here_
+Live demo: https://oauth-brief.onrender.com. It runs without a model key, so live investigations there save the sources and the Composio check but not a written guide. The free tier sleeps when idle, so the first request can take up to a minute.
 
 ## How the research agent works
 
